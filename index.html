@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>PS Tracker</title>
+<meta name="theme-color" content="#F2799E" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-greeting">
+    <p class="eyebrow" id="dateLabel">Today</p>
+    <h1 id="greeting">Hi there</h1>
+  </div>
+</header>
+
+<main id="app">
+
+  <!-- DASHBOARD VIEW -->
+  <section class="view" id="view-dashboard">
+
+    <div class="hero-card">
+      <div class="progress-ring-wrap">
+        <svg viewBox="0 0 120 120" class="progress-ring">
+          <circle cx="60" cy="60" r="52" class="ring-track"/>
+          <circle cx="60" cy="60" r="52" class="ring-fill" id="ringFill"/>
+        </svg>
+        <div class="progress-ring-label">
+          <span id="overallPercent">0%</span>
+          <small>done</small>
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div><strong id="statPending">0</strong><span>pending</span></div>
+        <div><strong id="statToday">0</strong><span>due today</span></div>
+        <div><strong id="statOverdue">0</strong><span>overdue</span></div>
+        <div id="statWorkloadRow" hidden><strong id="statWorkload">0h</strong><span>this week</span></div>
+      </div>
+    </div>
+
+    <!-- BATCH MODE BAR -->
+    <div class="batch-bar" id="batchBar" hidden>
+      <button class="batch-bar-btn" id="batchCancelBtn">
+        <span data-icon="close" data-icon-size="16"></span> Cancel
+      </button>
+      <span class="batch-count" id="batchCount">0 selected</span>
+      <div class="batch-bar-actions">
+        <button class="batch-bar-btn batch-bar-done" id="batchDoneBtn" title="Mark done">
+          <span data-icon="check" data-icon-size="16"></span>
+        </button>
+        <button class="batch-bar-btn batch-bar-delete" id="batchDeleteBtn" title="Delete">
+          <span data-icon="trash" data-icon-size="16"></span>
+        </button>
+      </div>
+    </div>
+
+    <form id="quickAddForm" class="quick-add">
+      <input type="text" id="quickAddInput" placeholder="Calc2 Problem Set 5 @ Oct 12 !high" autocomplete="off" />
+      <button type="button" class="btn-ghost btn-round" id="detailedAddBtn" aria-label="Detailed add">
+        <span data-icon="edit-form" data-icon-size="18"></span>
+      </button>
+      <button type="submit" class="btn-primary" aria-label="Quick add">
+        <span data-icon="check" data-icon-size="20"></span>
+      </button>
+      <button type="button" class="btn-secondary btn-round" id="bulkAddBtn" aria-label="Paste multiple tasks">
+        <span data-icon="paste" data-icon-size="18"></span>
+      </button>
+    </form>
+
+    <!-- Skeleton loading (hidden after data loads) -->
+    <div id="skeletonWrap">
+      <div class="skeleton skeleton-hero"></div>
+      <div class="skeleton skeleton-task"></div>
+      <div class="skeleton skeleton-task" style="width:85%"></div>
+      <div class="skeleton skeleton-task" style="width:70%"></div>
+      <div class="skeleton skeleton-subject"></div>
+      <div class="skeleton skeleton-subject" style="width:90%"></div>
+    </div>
+
+    <div class="focus-toggle-row">
+      <button class="focus-pill" id="focusToggleBtn">
+        <span data-icon="focus" data-icon-size="14"></span> Focus mode
+      </button>
+    </div>
+
+    <!-- FOCUS MODE: replaces the sections below when active -->
+    <div class="section" id="section-focus" hidden>
+      <div class="section-title-row">
+        <h2 class="section-title">Focus — next up</h2>
+        <button class="btn-text" id="exitFocusBtn">Show all</button>
+      </div>
+      <ul class="task-list" id="list-focus"></ul>
+      <p class="empty-state" id="empty-focus" hidden>Nothing pending. You're caught up.</p>
+    </div>
+
+    <!-- ONBOARDING: shown when no subjects and no tasks exist -->
+    <div class="onboarding" id="onboarding" hidden>
+      <div class="onboarding-icon">
+        <span data-icon="empty-inbox" data-icon-size="64"></span>
+      </div>
+      <h2 class="onboarding-title">Welcome to PS Tracker</h2>
+      <p class="onboarding-desc">Start by adding a subject, or just type a task below and it'll go into <strong>Personal</strong>.</p>
+      <div class="onboarding-actions">
+        <button class="btn-primary" id="onboardingAddSubject">
+          <span data-icon="add" data-icon-size="16"></span> Add your first subject
+        </button>
+        <button class="btn-secondary" id="onboardingAddTask">
+          <span data-icon="edit-form" data-icon-size="16"></span> Or add a task directly
+        </button>
+      </div>
+    </div>
+
+    <div id="fullDashboardSections">
+
+      <div class="section" id="section-overdue" hidden>
+        <h2 class="section-title overdue-title">Overdue</h2>
+        <ul class="task-list" id="list-overdue"></ul>
+      </div>
+
+      <div class="section">
+        <h2 class="section-title">Due today</h2>
+        <ul class="task-list" id="list-today"></ul>
+        <p class="empty-state" id="empty-today" hidden>Nothing due today. Nice.</p>
+      </div>
+
+      <div class="section">
+        <h2 class="section-title">Upcoming</h2>
+        <ul class="task-list" id="list-upcoming"></ul>
+        <p class="empty-state" id="empty-upcoming" hidden>Nothing coming up in the next 7 days.</p>
+      </div>
+
+      <div class="section" id="section-nodate" hidden>
+        <h2 class="section-title">No date yet</h2>
+        <ul class="task-list" id="list-nodate"></ul>
+      </div>
+
+      <div class="section">
+        <div class="section-title-row">
+          <h2 class="section-title">Subjects</h2>
+          <button id="addSubjectBtn" class="btn-secondary">+ add subject</button>
+        </div>
+        <ul class="subject-list" id="list-subjects"></ul>
+        <p class="empty-state" id="empty-subjects" hidden>Add your first subject to start tracking.</p>
+        <button class="btn-text" id="toggleArchivedBtn" hidden>Show archived (0)</button>
+        <ul class="subject-list" id="list-subjects-archived" hidden></ul>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- SUBJECT DETAIL VIEW -->
+  <section class="view" id="view-subject" hidden>
+    <button class="nav-link" id="backFromSubject">
+      <span data-icon="back" data-icon-size="18"></span> Dashboard
+    </button>
+    <div class="subject-detail-header">
+      <h2 id="subjectDetailName"></h2>
+      <button class="icon-btn-sm" id="editSubjectBtn" aria-label="Edit subject">
+        <span data-icon="edit" data-icon-size="16"></span>
+      </button>
+    </div>
+    <div class="subject-progress-bar"><div class="fill" id="subjectDetailFill"></div></div>
+    <p class="empty-note" id="subjectDetailPercent"></p>
+    <ul class="task-list" id="list-subjectTasks"></ul>
+    <p class="empty-state" id="empty-subjectTasks" hidden>No tasks yet for this subject.</p>
+  </section>
+
+  <!-- TASK DETAIL VIEW -->
+  <section class="view" id="view-taskDetail" hidden>
+    <button class="task-detail-back" id="backFromTaskDetail">
+      <span data-icon="back" data-icon-size="18"></span> Back
+    </button>
+    <div class="task-detail-card">
+      <p class="task-detail-title" id="taskDetailTitle"></p>
+      <div class="task-detail-meta" id="taskDetailMeta"></div>
+      <div class="task-detail-notes" id="taskDetailNotes" hidden></div>
+    </div>
+
+    <div class="subtask-section" id="subtaskSection">
+      <p class="subtask-section-title">
+        <span>Subtasks</span>
+        <span id="subtaskProgress"></span>
+      </p>
+      <ul class="subtask-list" id="subtaskList"></ul>
+      <div class="subtask-add-row">
+        <input type="text" id="subtaskInput" placeholder="Add a subtask..." />
+        <button id="addSubtaskBtn">Add</button>
+      </div>
+    </div>
+
+    <div class="task-detail-actions">
+      <button class="btn-secondary" id="taskDetailEdit">
+        <span data-icon="edit" data-icon-size="16"></span> Edit
+      </button>
+      <button class="btn-primary" id="taskDetailToggle">
+        <span data-icon="check" data-icon-size="16"></span> <span id="taskDetailToggleText">Mark done</span>
+      </button>
+      <button class="btn-danger" id="taskDetailDelete">
+        <span data-icon="trash" data-icon-size="16"></span> Delete
+      </button>
+    </div>
+  </section>
+
+  <!-- SEARCH VIEW -->
+  <section class="view" id="view-search" hidden>
+    <div class="search-header">
+      <h2>Search</h2>
+    </div>
+    <div class="search-bar-wrap">
+      <span class="search-bar-icon" data-icon="search" data-icon-size="18"></span>
+      <input type="text" id="searchInput" class="search-input" placeholder="Search tasks, subjects, notes..." autocomplete="off" />
+    </div>
+    <div class="recent-searches" id="recentSearches" hidden>
+      <p class="recent-searches-title">Recent <button class="recent-searches-clear" id="clearRecentSearches">Clear</button></p>
+      <div class="recent-chips" id="recentChips"></div>
+    </div>
+    <ul class="task-list" id="list-search"></ul>
+    <p class="empty-note" id="empty-search">Type to search across every subject.</p>
+  </section>
+
+  <!-- CALENDAR VIEW -->
+  <section class="view" id="view-calendar" hidden>
+    <div class="calendar-header">
+      <button class="icon-btn-sm" id="calPrevBtn" aria-label="Previous">
+        <span data-icon="chevronLeft" data-icon-size="18"></span>
+      </button>
+      <h2 id="calMonthLabel"></h2>
+      <button class="icon-btn-sm" id="calNextBtn" aria-label="Next">
+        <span data-icon="chevronRight" data-icon-size="18"></span>
+      </button>
+    </div>
+    <div class="calendar-view-toggle" id="calViewToggle">
+      <button class="active" data-calview="month">Month</button>
+      <button data-calview="week">Week</button>
+    </div>
+    <div class="calendar-weekdays">
+      <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+    </div>
+    <div class="calendar-grid" id="calendarGrid"></div>
+    <div class="calendar-week-grid" id="calendarWeekGrid" hidden></div>
+    <div class="section">
+      <h2 class="section-title" id="calSelectedDateLabel">Select a day</h2>
+      <ul class="task-list" id="list-calendarDay"></ul>
+      <p class="empty-state" id="empty-calendarDay" hidden>Nothing due that day.</p>
+    </div>
+  </section>
+
+  <!-- SETTINGS VIEW -->
+  <section class="view" id="view-settings" hidden>
+    <div class="settings-header">
+      <h2>Settings</h2>
+    </div>
+
+    <div class="settings-group">
+      <h3 class="settings-group-title">Appearance</h3>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span class="settings-row-title">Dark mode</span>
+          <span class="settings-row-desc">Switch between light and dark theme</span>
+        </div>
+        <div class="toggle-group" id="darkModeToggle">
+          <button class="toggle-btn" data-theme="light">
+            <span data-icon="sun" data-icon-size="16"></span>
+          </button>
+          <button class="toggle-btn" data-theme="dark">
+            <span data-icon="moon" data-icon-size="16"></span>
+          </button>
+          <button class="toggle-btn" data-theme="auto">
+            Auto
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span class="settings-row-title">Accent color</span>
+          <span class="settings-row-desc">Choose your theme color</span>
+        </div>
+        <div class="accent-picker" id="accentPicker"></div>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span class="settings-row-title">Font size</span>
+          <span class="settings-row-desc">Adjust text size</span>
+        </div>
+        <div class="toggle-group" id="fontSizeToggle">
+          <button class="toggle-btn" data-size="small">A</button>
+          <button class="toggle-btn" data-size="medium">A</button>
+          <button class="toggle-btn" data-size="large">A</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3 class="settings-group-title">Preferences</h3>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span class="settings-row-title">Default priority</span>
+          <span class="settings-row-desc">Applied to new tasks</span>
+        </div>
+        <select id="defaultPrioritySelect" class="settings-select">
+          <option value="low">Low</option>
+          <option value="med" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span class="settings-row-title">Show completed tasks</span>
+          <span class="settings-row-desc">Display done tasks in lists</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="showCompletedToggle" checked />
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span class="settings-row-title">Sort tasks by</span>
+          <span class="settings-row-desc">Order of tasks in lists</span>
+        </div>
+        <select id="sortTasksSelect" class="settings-select">
+          <option value="deadline" selected>Deadline</option>
+          <option value="priority">Priority</option>
+          <option value="created">Created</option>
+          <option value="title">Title</option>
+        </select>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-label">
+          <span class="settings-row-title">Backup reminder</span>
+          <span class="settings-row-desc">Nudge to export data</span>
+        </div>
+        <select id="backupReminderSelect" class="settings-select">
+          <option value="off" selected>Off</option>
+          <option value="7">Every 7 days</option>
+          <option value="30">Every 30 days</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3 class="settings-group-title">Data</h3>
+
+      <button class="settings-action-btn" id="settingsExportBtn">
+        <span data-icon="download" data-icon-size="18"></span>
+        <span>Export backup</span>
+      </button>
+
+      <button class="settings-action-btn" id="settingsImportBtn">
+        <span data-icon="upload" data-icon-size="18"></span>
+        <span>Import data</span>
+      </button>
+      <input type="file" id="settingsImportFile" accept=".json" hidden />
+    </div>
+
+    <div class="settings-group">
+      <h3 class="settings-group-title">About</h3>
+      <div class="settings-about">
+        <p>PS Tracker v1.0</p>
+        <p class="settings-about-desc">A task tracker for problem sets and deadlines. Fully offline, no account needed.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-view="dashboard">
+    <span data-icon="home" data-icon-size="22"></span>
+    <span class="nav-badge" id="overdueBadge" hidden>0</span>
+    <span class="nav-label">Home</span>
+  </button>
+  <button class="nav-btn" data-view="calendar">
+    <span data-icon="calendar" data-icon-size="22"></span>
+    <span class="nav-label">Calendar</span>
+  </button>
+  <button class="nav-btn" data-view="search">
+    <span data-icon="search" data-icon-size="22"></span>
+    <span class="nav-label">Search</span>
+  </button>
+  <button class="nav-btn" data-view="settings">
+    <span data-icon="settings" data-icon-size="22"></span>
+    <span class="nav-label">Settings</span>
+  </button>
+</nav>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modalOverlay" hidden>
+
+  <div class="modal" id="modal-addSubject" hidden>
+    <h3 id="subjectModalTitle">New subject</h3>
+    <input type="text" id="newSubjectName" placeholder="e.g. Calculus 2" />
+    <p class="validation-msg" id="subjectNameError">Give your subject a name</p>
+    <label class="color-label">Icon</label>
+    <div class="emoji-picker" id="emojiPicker"></div>
+    <label class="color-label">Accent color</label>
+    <div class="color-swatches" id="colorSwatches"></div>
+    <div class="modal-destructive-row" id="subjectDestructiveRow" hidden>
+      <button class="btn-text" id="archiveSubjectBtn">
+        <span data-icon="archive" data-icon-size="14"></span> Archive
+      </button>
+      <button class="btn-danger" id="deleteSubjectBtn">
+        <span data-icon="trash" data-icon-size="14"></span> Delete subject
+      </button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" data-close>Cancel</button>
+      <button class="btn-primary" id="saveSubjectBtn">Save</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-bulkAdd" hidden>
+    <h3>Paste multiple tasks</h3>
+    <p class="modal-hint">One per line, same shorthand as quick-add. Great for migrating an old tracker in one go.</p>
+    <textarea id="bulkAddText" rows="8" placeholder="Calc2 Problem Set 5 @ Oct 12&#10;Physics Lab Report 3 @ tomorrow !high&#10;CE101 Reading quiz @ 10/15 !low"></textarea>
+    <div id="bulkPreview" class="bulk-preview"></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" data-close>Cancel</button>
+      <button class="btn-primary" id="confirmBulkAddBtn">Add all</button>
+    </div>
+    <button class="btn-text" id="csvImportTrigger">or import a CSV instead</button>
+    <input type="file" id="csvFileInput" accept=".csv" hidden />
+  </div>
+
+  <div class="modal" id="modal-unknownSubject" hidden>
+    <h3>New subject?</h3>
+    <p class="modal-hint" id="unknownSubjectText"></p>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="unknownSubjectCancel">Skip this line</button>
+      <button class="btn-primary" id="unknownSubjectConfirm">Create it</button>
+    </div>
+  </div>
+
+  <!-- Full task form: used for both "detailed add" and "edit" -->
+  <div class="modal modal-scroll" id="modal-taskForm" hidden>
+    <h3 id="taskFormTitle">Add task</h3>
+
+    <label class="field-label">Subject</label>
+    <select id="taskFormSubject"></select>
+
+    <label class="field-label">Title</label>
+    <input type="text" id="taskFormTitleInput" placeholder="Problem Set 5" />
+    <p class="validation-msg" id="taskTitleError">Give the task a title</p>
+
+    <label class="field-label">Deadline (optional)</label>
+    <input type="date" id="taskFormDate" />
+
+    <label class="field-label">Priority</label>
+    <div class="priority-picker" id="taskFormPriority">
+      <button type="button" class="priority-choice" data-priority="low">Low</button>
+      <button type="button" class="priority-choice" data-priority="med">Medium</button>
+      <button type="button" class="priority-choice" data-priority="high">High</button>
+    </div>
+
+    <label class="field-label">Estimated time (hours, optional)</label>
+    <input type="number" id="taskFormEstimate" min="0" step="0.5" placeholder="e.g. 2" />
+
+    <label class="field-label">Repeats</label>
+    <select id="taskFormRecurrence">
+      <option value="">Doesn't repeat</option>
+      <option value="daily">Daily</option>
+      <option value="weekly">Weekly</option>
+      <option value="monthly">Monthly</option>
+    </select>
+    <div id="taskFormUntilWrap" hidden>
+      <label class="field-label">Repeat until (optional)</label>
+      <input type="date" id="taskFormUntil" />
+    </div>
+
+    <label class="field-label">Notes (optional)</label>
+    <textarea id="taskFormNotes" rows="2"></textarea>
+
+    <div class="modal-destructive-row" id="taskFormDestructiveRow" hidden>
+      <button class="btn-text" id="duplicateTaskBtn">
+        <span data-icon="copy" data-icon-size="14"></span> Duplicate
+      </button>
+      <button class="btn-danger" id="deleteTaskFromFormBtn">
+        <span data-icon="trash" data-icon-size="14"></span> Delete task
+      </button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" data-close>Cancel</button>
+      <button class="btn-primary" id="saveTaskFormBtn">Save</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Context menu -->
+<div class="context-menu" id="contextMenu" hidden>
+  <button class="context-menu-item" id="ctxEdit">
+    <span data-icon="edit" data-icon-size="16"></span> Edit
+  </button>
+  <button class="context-menu-item" id="ctxComplete">
+    <span data-icon="check" data-icon-size="16"></span> <span id="ctxCompleteText">Mark done</span>
+  </button>
+  <button class="context-menu-item" id="ctxCopy">
+    <span data-icon="copy" data-icon-size="16"></span> Duplicate
+  </button>
+  <div class="context-menu-sep"></div>
+  <button class="context-menu-item" id="ctxMove">
+    <span data-icon="tag" data-icon-size="16"></span> Move to...
+  </button>
+  <div class="context-menu-sep"></div>
+  <button class="context-menu-item danger" id="ctxDelete">
+    <span data-icon="trash" data-icon-size="16"></span> Delete
+  </button>
+</div>
+
+<!-- Move task modal -->
+<div class="modal" id="modal-moveTask" hidden>
+  <h3>Move to subject</h3>
+  <div id="moveTaskSubjectList" style="display:flex;flex-direction:column;gap:8px;"></div>
+  <div class="modal-actions" style="margin-top:16px;">
+    <button class="btn-ghost" data-close>Cancel</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden>
+  <span id="toastMessage"></span>
+    <button id="toastUndo" class="toast-undo-btn" hidden>Undo</button>
+</div>
+
+<!-- Install PWA banner -->
+<div class="install-banner" id="installBanner" hidden>
+  <div class="install-banner-icon">
+    <span data-icon="app" data-icon-size="28"></span>
+  </div>
+  <div class="install-banner-text">
+    <strong>Install PS Tracker</strong>
+    <span>Add to your home screen for quick access</span>
+  </div>
+  <div class="install-banner-actions">
+    <button class="install-banner-btn install-banner-install" id="installBtn">Install</button>
+    <button class="install-banner-btn install-banner-dismiss" id="installDismissBtn">
+      <span data-icon="close" data-icon-size="16"></span>
+    </button>
+  </div>
+</div>
+
+<!-- FAB + popup menu -->
+<div class="fab-menu" id="fabMenu" hidden>
+  <button class="fab-menu-item" id="fabAddTask">
+    <span data-icon="edit-form" data-icon-size="18"></span>
+    <span>Add task</span>
+  </button>
+  <button class="fab-menu-item" id="fabAddSubject">
+    <span data-icon="tag" data-icon-size="18"></span>
+    <span>Add subject</span>
+  </button>
+</div>
+<button class="fab" id="fabBtn" aria-label="Add">
+  <span data-icon="plus" data-icon-size="26"></span>
+</button>
+
+<script src="js/icons.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+
+<!-- PWA install prompt handler -->
+<script>
+(function() {
+  var deferredPrompt = null;
+  var banner = document.getElementById('installBanner');
+  var installBtn = document.getElementById('installBtn');
+  var dismissBtn = document.getElementById('installDismissBtn');
+  var DISMISS_KEY = 'pstracker_install_dismissed';
+
+  function isDismissed() {
+    var val = localStorage.getItem(DISMISS_KEY);
+    if (!val) return false;
+    // Re-show after 7 days
+    return (Date.now() - parseInt(val, 10)) < 7 * 24 * 60 * 60 * 1000;
+  }
+
+  function dismiss() {
+    localStorage.setItem(DISMISS_KEY, String(Date.now()));
+    banner.hidden = true;
+  }
+
+  // Listen for the browser's install prompt
+  window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (!isDismissed()) {
+      // Small delay so it doesn't compete with page load animations
+      setTimeout(function() { banner.hidden = false; }, 1500);
+    }
+  });
+
+  // Install button clicked
+  installBtn.addEventListener('click', function() {
+    if (!deferredPrompt) return;
+    banner.hidden = true;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function(choice) {
+      deferredPrompt = null;
+    });
+  });
+
+  // Dismiss button clicked — clear the prompt so browser doesn't complain
+  dismissBtn.addEventListener('click', function() {
+    dismiss();
+    deferredPrompt = null;
+  });
+
+  // If already installed, hide the banner
+  window.addEventListener('appinstalled', function() {
+    banner.hidden = true;
+    deferredPrompt = null;
+  });
+})();
+</script>
+
+</body>
+</html>

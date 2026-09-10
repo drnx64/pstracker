@@ -1,0 +1,8 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+stylesclaude.css
+indexclaude.html
+PROMPT_FOR_CLAUDE.md
+PROMPT_FOR_UI_COMPONENTS.md
